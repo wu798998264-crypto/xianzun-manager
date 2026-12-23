@@ -1,0 +1,82 @@
+{
+  "name": "xianzun-manager",
+  "version": "1.1.0",
+  "private": true,
+  "description": "仙尊管理器 · AI 视频素材库",
+  "author": "wu798998264-crypto",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "pack": "electron-builder --win --dir --x64 --publish never",
+    "prepare": "node tools/prepare.cjs",
+    "build:helper": "node tools/build-clipboard.cjs",
+    "predist": "npm run build:helper && node tools/media-notices.cjs",
+    "prepack": "npm run build:helper && node tools/media-notices.cjs",
+    "prestart": "npm run build:helper"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^41.0.0",
+    "electron-builder": "^26.0.12",
+    "lucide": "^0.545.0",
+    "pngjs": "7.0.0",
+    "ffmpeg-static": "5.3.0"
+  },
+  "build": {
+    "appId": "com.wu798998264.xianzunmanager",
+    "productName": "仙尊管理器",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ],
+      "executableName": "XianzunManager",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "XianzunManager-Setup-${version}-x64.exe",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "wu798998264-crypto",
+        "repo": "xianzun-manager",
+        "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "build/ClipboardBridge.exe",
+        "to": "ClipboardBridge.exe"
+      },
+      {
+        "from": "node_modules/ffmpeg-static/ffmpeg.exe",
+        "to": "media/ffmpeg.exe"
+      },
+      {
+        "from": "build/media-notices",
+        "to": "media",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  }
+}

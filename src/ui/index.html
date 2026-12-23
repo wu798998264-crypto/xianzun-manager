@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' asset: data: blob:; media-src asset: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>仙尊管理器</title><link href="style.css" rel="stylesheet"></head><body>
+<header id="titlebar">
+<div class="brand"><img src="icon.png" alt="">仙尊管理器</div>
+<div class="headTools">
+<button class="icon" data-op="back" title="返回"><i data-lucide="chevron-left"></i></button><button class="icon" data-op="forward" title="前进"><i data-lucide="chevron-right"></i></button>
+<div class="find"><i data-lucide="search"></i><input id="query" type="search" placeholder="搜索素材" aria-label="搜索素材"><select id="scope" title="选择搜索范围"><option value="all">搜全局</option><option value="here">搜当前</option></select></div>
+<button class="icon" title="新增窗口" data-win="new"><i data-lucide="panels-top-left"></i></button>
+<button class="icon" title="置顶" data-win="pin" id="pin"><i data-lucide="pin"></i></button><button class="icon" title="切换深浅外观" data-op="theme" id="theme"></button>
+<button class="icon" data-op="updates" id="updates" title="检查更新"><i data-lucide="circle-arrow-down"></i></button>
+<button class="icon" data-op="settings" title="偏好设置"><i data-lucide="settings-2"></i></button>
+</div></header>
+<div id="workspace">
+<aside id="side"><div class="sideTop"><button class="primary" data-op="add"><i data-lucide="folder-plus"></i>添加素材库</button><button class="icon" data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i></button></div>
+<nav id="quick"></nav><div class="topActions"><button class="icon" data-op="fold-top" id="foldTop" title="展开或收起下级目录"><i data-lucide="chevrons-up"></i></button></div><div class="sideCap"><span>素材库</span><button data-op="fold" class="icon" id="fold" title="展开或收起所有目录"><i data-lucide="chevrons-up-down"></i></button></div>
+<div class="folderSearch"><i data-lucide="search"></i><input placeholder="搜索文件夹" id="folderQuery" type="search" aria-label="搜索文件夹"></div>
+<div id="folders"></div><div class="footTools"><button data-op="keys"><i data-lucide="keyboard"></i>快捷键</button><button data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i>管理</button></div><div id="grip"></div></aside>
+<main>
+<div id="heading"><div class="heading-name"><div class="page-title"><h1 id="name">全部素材</h1><span id="total"></span></div><div id="crumb"></div></div>
+<div class="ops"><button data-op="refresh" class="icon" title="刷新 · F5，强制刷新 · Ctrl + F5"><i data-lucide="refresh-cw"></i></button><button data-op="paste" title="粘贴剪贴板中的文件或图片"><i data-lucide="clipboard"></i>粘贴</button><button data-op="import" class="primary"><i data-lucide="import"></i>素材导入</button></div></div>
+<div class="tools"><div id="types"></div><span class="space"></span>
+<button class="icon" id="layoutSwitch" data-op="layout" title="切换目录位置"><i data-lucide="panel-top"></i></button><label class="sort"><i data-lucide="arrow-down-wide-narrow"></i><select id="sort" aria-label="素材排序"></select></label><div class="rule"></div>
+<i data-lucide="grid-2x2"></i><input type="range" min="1" max="9" step="1" id="size" aria-label="卡片大小" title="卡片大小 · Ctrl + 滚轮"><button class="icon" data-op="settings" title="布局和显示设置"><i data-lucide="columns-3"></i></button>
+</div>
+<div id="scroller" tabindex="-1"><div id="grid"></div><div id="empty" hidden></div></div>
+<div class="statusbar"><span id="status"></span><button id="errorInfo" hidden data-op="errors">查看扫描提示</button><span class="space"></span><span id="statusTip">单击复制　·　拖出文件　·　空格预览　·　D 收藏</span><button data-op="clear" hidden id="clearRecords">清空记录</button></div>
+</main></div>
+<dialog id="dialog"></dialog><dialog id="viewer"><div id="viewerHead"></div><div id="stage"></div><div id="viewerFoot"></div></dialog>
+<div id="popover" hidden></div><div id="toast" role="status" hidden></div>
+<div id="dropTarget" hidden><i data-lucide="folder-input"></i><b>拖放文件夹以添加素材库</b><span>松开文件可将副本导入选定目录</span></div>
+<script src="icons.js"></script><script src="app.js"></script>
+</body></html>

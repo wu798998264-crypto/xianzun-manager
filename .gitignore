@@ -1,0 +1,10 @@
+node_modules/
+build/
+dist/
+release/
+qa-output/
+.cache/
+*.log
+*.local
+.env
+.env.*
