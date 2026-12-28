@@ -24,6 +24,21 @@ button.dragging .tile {
   transform:scale(1.02);
   box-shadow:0 1px 5px #04378359,0 0 0 2px #54d9ff;
 }
+.docked button { align-items:start }
+.docked .tile {
+  height:39px; padding-bottom:2px; border-radius:0 0 12px 12px;
+  transform-origin:top center;
+  box-shadow:0 2px 5px #0827544d,0 0 0 1px #11489633;
+}
+.docked button:is(:hover,:focus-visible,:active,.dragging) .tile { transform:none }
+@media (max-height:26px) {
+  .docked .tile { height:21px; padding-bottom:1px; border-radius:0 0 9px 9px }
+  .docked img { width:20px; height:20px; border-radius:6px }
+}
+@media (min-height:27px) and (prefers-reduced-motion:no-preference) {
+  .docked .tile { animation:unfold .14s ease-out }
+  @keyframes unfold { from { transform:translateY(-16px); opacity:.8 } }
+}
 @media (prefers-reduced-motion:reduce) {
   .tile { transition:none }
   button:is(:hover,:focus-visible,:active,.dragging) .tile { transform:none }

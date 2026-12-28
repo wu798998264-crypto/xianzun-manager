@@ -1,6 +1,8 @@
 'use strict';
 const button = document.getElementById('launcher');
 let pointer = null;
+button.addEventListener('pointerenter', () => window.launcher.pointer('enter', 0, 0));
+button.addEventListener('pointerleave', () => window.launcher.pointer('leave', 0, 0));
 function cancel() {
   if (!pointer) return;
   pointer = null;

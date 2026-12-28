@@ -997,7 +997,7 @@ function quickKeyLabel(value){
 }
 function quickControls(){
  return '<section class="quickAccess" aria-label="快速打开">'+
-  prefSwitch('showLauncher','<img src="icon.png" alt="" width="32" height="32">显示桌面悬浮按钮','单击打开至极，拖动可移位。')+
+  prefSwitch('showLauncher','<img src="icon.png" alt="" width="32" height="32">显示桌面悬浮按钮','单击打开至极，拖到屏幕顶部可吸附，向下拖可脱离。')+
   prefRow('quickKey',ic('keyboard')+'全局快捷键','呼出或隐藏至极',
    '<div class="quickActions"><button id="pref-quickKey" data-op="record-quick-key" aria-describedby="pref-quickKey-hint" title="点击修改快捷键">'+
    ic('pencil')+'<span></span></button>'+btn('reset-quick-key','rotate-ccw','恢复默认快捷键')+btn('clear-quick-key','x','清除快捷键')+'</div>')+
@@ -1012,7 +1012,7 @@ function syncQuickKey(){
  const launcher=$('pref-showLauncher');
  $('pref-showLauncher-hint').textContent=off&&!quickCapture&&!quickSaving
   ?(prefs.showLauncher?'请先设置可用的快捷键，再关闭悬浮按钮。':'快捷键不可用，请打开悬浮按钮或更改快捷键。')
-  :(prefs.showLauncher?'至极在后台时显示。单击打开，拖动可调整位置。':'已关闭悬浮按钮，可使用下方快捷键呼出至极。');
+  :(prefs.showLauncher?'至极在后台时显示。单击打开，拖到屏幕顶部可吸附，向下拖可脱离。':'已关闭悬浮按钮，可使用下方快捷键呼出至极。');
  launcher.disabled=quickSaving||(!quickCapture&&off&&prefs.showLauncher);
  reset.disabled=quickSaving||(!quickCapture&&prefs.quickKey===state.defaultQuickKey&&!off);
  reset.title='恢复默认快捷键 '+quickKeyLabel(state.defaultQuickKey);

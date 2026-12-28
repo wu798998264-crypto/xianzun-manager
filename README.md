@@ -1,12 +1,12 @@
-# 至极管理器 1.4.5
+# 至极管理器 1.4.6
 
 把聊天图片、文件或整个文件夹拖进至极，即可在本机管理素材。可以为每部作品建一个库，按集数、人物或场景继续分层。
 
-[下载 Windows x64 安装包](https://github.com/wu798998264-crypto/xianzun-manager/releases/download/v1.4.5/ZhijiManager-Setup-1.4.5-x64.exe) · [下载 v1.4.5 源码](https://github.com/wu798998264-crypto/xianzun-manager/archive/refs/tags/v1.4.5.zip) · [版本说明](https://github.com/wu798998264-crypto/xianzun-manager/releases/tag/v1.4.5)
+[下载 Windows x64 安装包](https://github.com/wu798998264-crypto/xianzun-manager/releases/download/v1.4.6/ZhijiManager-Setup-1.4.6-x64.exe) · [下载 v1.4.6 源码](https://github.com/wu798998264-crypto/xianzun-manager/archive/refs/tags/v1.4.6.zip) · [版本说明](https://github.com/wu798998264-crypto/xianzun-manager/releases/tag/v1.4.6)
 
 ## 安装与升级
 
-Windows 10 / 11 x64 用户先完全退出旧版，再运行 `ZhijiManager-Setup-1.4.5-x64.exe`。此安装包未签名，Windows 可能提示发布者未知。升级前建议备份用户数据目录中的 `library.json` 和重要素材原件。安装程序沿用原有安装标识，适用于更新原来的个人版。请避免与其他使用相同安装标识的版本混装。
+Windows 10 / 11 x64 用户先完全退出旧版，再运行 `ZhijiManager-Setup-1.4.6-x64.exe`。此安装包未签名，Windows 可能提示发布者未知。升级前建议备份用户数据目录中的 `library.json` 和重要素材原件。安装程序沿用原有安装标识，适用于更新原来的个人版。请避免与其他使用相同安装标识的版本混装。
 
 用户目录通常为 `%APPDATA%\xianzun-manager`，其中保存目录、收藏、最近记录、偏好和网址。程序继续使用 [原发布仓库](https://github.com/wu798998264-crypto/xianzun-manager/releases) 检查更新。默认在启动后及每六小时检查，后台自动下载默认关闭。可在「偏好设置 → 软件更新」中分别控制更新提醒和静默下载。下载完成后需主动选择重启安装。
 
@@ -50,6 +50,8 @@ Windows 10 / 11 x64 用户先完全退出旧版，再运行 `ZhijiManager-Setup-
 ## 快速打开至极
 
 切换到其他应用、最小化至极或将它隐藏到托盘时，桌面上会出现一个 36 × 36 像素的至极悬浮按钮。单击按钮即可回到最近使用的窗口，原来的目录、搜索结果和浏览位置仍在。至极回到前台后，按钮自动隐藏。按住按钮可拖到其他位置或另一台显示器，松手后会记住位置。
+
+**贴到屏幕顶部**　把按钮拖近当前屏幕的顶部，按钮会自动吸附。鼠标移开后按钮缩小，移回时展开，单击即可打开至极。沿顶部左右拖动可以换位置，向下拖出一小段即可恢复自由移动。重启后会记住贴顶状态。如果任务栏在屏幕上方，按钮会贴在任务栏下沿。
 
 按 **Ctrl + Alt + Z** 可随时呼出至极，窗口在前台时再按一次即可隐藏。要修改快捷键，请打开右上角的「偏好设置 → 窗口与启动」，点击「全局快捷键」右侧的按键框，再按下新组合。按 Esc 可取消录入。若新组合被占用，至极会提示更换并尝试保留原组合。
 
