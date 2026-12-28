@@ -32,7 +32,7 @@ function notices() {
   const sha256 = createHash('sha256').update(binary).digest('hex');
   const base = 'https://github.com/eugeneware/ffmpeg-static/releases/download/' + tag;
   const notice = [
-    '仙尊管理器 · FFmpeg 第三方组件说明',
+    '至极管理器 · FFmpeg 第三方组件说明',
     '',
     '本目录随附 FFmpeg Windows x64 静态构建，用于本地媒体缩略图和兼容预览。',
     '应用以单独的子进程调用 ffmpeg.exe，发行时未修改该二进制文件。',

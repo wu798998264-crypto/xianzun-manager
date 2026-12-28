@@ -5,6 +5,8 @@ const { constants } = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { ALL_EXTENSIONS, extOf, classify } = require('./formats.cjs');
+// Reserved only for incomplete imports. Keep users' ordinary .part files visible.
+const { isImportTemp, canManage } = require('./managed-library.cjs');
 const order = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
 const key = value => process.platform === 'win32' ? value.toLowerCase() : value;
 const msg = error => error.code === 'ENOENT' ? '文件或目录不存在'
@@ -102,7 +104,7 @@ function makeItems(files) {
   // Every supported image and video is its own visible item in 1.1.0.
   // There is intentionally no same-stem association or hidden preview row.
   for (const row of files) {
-    if (row.type === 'audio') {
+    if (row.type === 'audio' || row.type === 'file') {
       row.preview = '';
       row.previewSize = 0;
       row.previewExt = '';
@@ -125,10 +127,11 @@ function createLibrary(userDataDir) {
     return work;
   };
 
-  async function scan(roots = []) {
+  async function scan(roots = [], { signal, shallow = false } = {}) {
     const items = [], folders = [], errors = [];
-    const queue = [], visited = new Set(), realRoots = new Set();
+    const queue = [], visited = new Set(), realRoots = new Set(), sources = new Map();
     for (const source of roots) {
+      signal?.throwIfAborted();
       if (!source || [false, 0, '0', 'false'].includes(source.enabled)) continue;
       const raw = typeof source === 'string' ? source : source.path;
       if (typeof raw !== 'string' || !raw.trim() || /^(?:https?:\/\/|www\.)/i.test(raw)) continue;
@@ -140,6 +143,7 @@ function createLibrary(userDataDir) {
         const real = key(await fs.realpath(root));
         if (realRoots.has(real)) continue;
         realRoots.add(real);
+        sources.set(root, typeof source === 'string' ? {path:root} : source);
         visited.add(key(root));
         queue.push({ path: root, root, parent: '', name: source.name || path.basename(root) || root });
       } catch (e) { errors.push(root + '：' + msg(e)); }
@@ -151,22 +155,24 @@ function createLibrary(userDataDir) {
         if (folder.parent) await inspect(dir, true);
         const entries = await fs.readdir(dir, { withFileTypes: true });
         entries.sort((a, b) => order.compare(a.name, b.name));
-        const children = [], media = [];
+        const children = [], media = [], source = sources.get(root);
+        const allFiles = source.showAllFiles === true || source.showFilesIn?.includes(dir) || canManage(source,dir);
         for (const entry of entries) {
           if (entry.isSymbolicLink()) continue;
           if (entry.isDirectory()) {
             if (/^(?:\$RECYCLE\.BIN|System Volume Information|\.git)$/i.test(entry.name)) continue;
             children.push({ path: path.join(dir, entry.name), root, parent: dir, name: entry.name });
-        } else if (entry.isFile() && !entry.name.startsWith('._') && ALL_EXTENSIONS.has(extOf(entry.name))) {
-            media.push(entry.name);
+          } else if (entry.isFile() && (allFiles || (!entry.name.startsWith('._') && ALL_EXTENSIONS.has(extOf(entry.name))))) {
+            if (!isImportTemp(entry.name)) media.push(entry.name);
           }
         }
         const rows = await mapLimit(media, 12, async name => {
+          signal?.throwIfAborted();
           const file = path.join(dir, name), ext = extOf(name);
           try {
             const stat = await inspect(file);
             return { path: file, name, ext, dir, root, size: stat.size, mtime: stat.mtimeMs,
-              ctime: stat.birthtimeMs || stat.ctimeMs, type: classify(ext) === 'audio' ? 'audio' : classify(ext) === 'video' ? 'video' : 'asset' };
+              ctime: stat.birthtimeMs || stat.ctimeMs, type: classify(ext) === 'image' ? 'asset' : classify(ext) || 'file' };
           } catch (e) {
             if (e.code !== 'ENOENT') errors.push(file + '：' + msg(e));
             return null;
@@ -177,6 +183,7 @@ function createLibrary(userDataDir) {
     }
     let head = 0;
     while (head < queue.length) {
+      signal?.throwIfAborted();
       const dirs = queue.slice(head, head + 5);
       head += dirs.length;
       for (const result of await Promise.all(dirs.map(readDir))) {
@@ -184,14 +191,20 @@ function createLibrary(userDataDir) {
         folders.push(result.folder);
         for (const child of result.children) {
           const id = key(child.path);
-          if (!visited.has(id)) { visited.add(id); queue.push(child); }
+          if (!visited.has(id)) { visited.add(id); (shallow ? folders : queue).push(child); }
         }
         for (const row of result.rows) items.push(row);
       }
     }
-    index = new Map();
-    for (const row of items) index.set(key(row.path), { path: row.path, preview: row.preview, root: row.root });
+    signal?.throwIfAborted();
+    adopt(items);
     return { items, folders, errors };
+  }
+
+  function adopt(items) {
+    const current = new Map();
+    for (const row of items) current.set(key(row.path), row);
+    index = current;
   }
 
   async function rename(item, newName, includePreview = true) {
@@ -262,7 +275,7 @@ function createLibrary(userDataDir) {
     return { imported, errors };
   }
 
-  return { scan: serial(scan), rename: serial(rename), importFiles: serial(importFiles) };
+  return { scan: serial(scan), adopt, rename: serial(rename), importFiles: serial(importFiles) };
 }
 
 module.exports = { createLibrary };

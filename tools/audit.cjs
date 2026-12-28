@@ -72,6 +72,21 @@ function checkSource() {
     }
   }
   const manifest = JSON.parse(get('package.json'));
+  for (const file of ['src/managed-library.cjs','src/library-actions.cjs','src/library-folders.cjs','src/chat-drop.cjs']) {
+    assert.ok(source.includes(file), '缺少素材库模块 ' + file);
+  }
+  assert.deepEqual(source.filter(f => f.startsWith('src/ui/developer/')), ['src/ui/developer/avatar.jpg','src/ui/developer/wechat.png']);
+  assert.equal(createHash('sha256').update(get('src/ui/developer/wechat.png')).digest('hex'), '3b2d9b937a5cb772d982e0682fd2a3bb8fcf068aeb95e8c482db8bfc91e2f98b', '赞助码不是已核对的微信收款码');
+  assert.equal(createHash('sha256').update(get('src/ui/developer/avatar.jpg')).digest('hex'), 'e03c7d016d35e8876a6eff8a83689fe75c6c7ef6dec3df15078c5702f1ca6f4f');
+  assert.ok(get('src/ui/index.html').toString('utf8').includes('<title>至极管理器</title>'));
+  assert.deepEqual(source.filter(file=>/^src\/(?:compact-window\.cjs|ui\/compact\.(?:html|css|js))$/.test(file)),[],'安装包中仍含旧悬浮条文件');
+  assert.doesNotMatch(get('src/ui/index.html').toString('utf8'),/foldWindow|fold-window|悬浮条/);
+  assert.doesNotMatch(get('src/main.cjs').toString('utf8'),/createCompactWindows|compact-window|compact\.fold\b/);
+  for(const file of ['src/launcher.cjs','src/launcher-preload.cjs','src/ui/launcher.js','src/ui/launcher.css'])
+    assert.ok(source.includes(file),'缺少悬浮按钮组件 '+file);
+  assert.ok(get('src/ui/launcher.html').toString('utf8').includes('aria-label="打开至极管理器"'));
+  assert.ok(get('src/window-manager.cjs').toString('utf8').includes("tray.setToolTip('至极管理器')"));
+  for (const file of source.filter(f => /[.](?:html|cjs|js|css|json)$/.test(f))) assert.doesNotMatch(get(file).toString('utf8'),/仙尊管理器|智窗|智创管理器|支付宝|alipay|CLBF520/i,file+' 含非本版信息');
   for (const key of ['name', 'version', 'main']) assert.equal(manifest[key], pkg[key], '包信息不一致 ' + key);
   assert.deepEqual(manifest.dependencies, pkg.dependencies, '运行依赖与源码配置不一致');
   for (const key of Object.keys(pkg.dependencies)) {
@@ -82,13 +97,39 @@ function checkSource() {
   }
   const { classify, ALL_EXTENSIONS } = require('../src/formats.cjs');
   for (const ext of ['fla', 'xfl', 'ai', 'aep', 'prproj', 'blend', 'jsfl']) {
-    assert.ok(!classify(ext) && !ALL_EXTENSIONS.has(ext), '仍在索引旧工程格式 ' + ext);
+    assert.ok(!classify(ext) && !ALL_EXTENSIONS.has(ext), '通用文件被错误识别为可预览媒体 ' + ext);
   }
   return { entries: entries.length, sourceFiles: source.length, extensions: ALL_EXTENSIONS.size };
 }
 
 function checkResources() {
   windowsBinary(path.join(unpacked, pkg.build.win.executableName + '.exe'));
+  assert.equal(pkg.build.productName, '至极管理器');
+  assert.equal(pkg.build.nsis.shortcutName, '至极管理器');
+  assert.equal(pkg.build.win.executableName, 'ZhichuangManager');
+  assert.equal(pkg.build.appId,'com.wu798998264.xianzunmanager');
+  assert.equal(pkg.build.nsis.guid, '3ca1d2d0-bfe5-55b3-aae7-7325bc42fa30');
+  assert.equal(pkg.build.nsis.deleteAppDataOnUninstall, false);
+  assert.ok(fs.readFileSync(path.join(resources, 'THIRD-PARTY-MIT.txt')).equals(fs.readFileSync(path.join(root, 'licenses/third-party-MIT.txt'))));
+  assert.equal(pkg.author, pkg.build.publish[0].owner);
+  assert.ok(get('src/main.cjs').toString('utf8').includes("app.setAppUserModelId('" + pkg.build.appId + "')"));
+  const ico = fs.readFileSync(path.join(root, 'build', 'icon.ico'));
+  assert.equal(pkg.build.nsis.installerIcon, pkg.build.win.icon);
+  assert.equal(pkg.build.nsis.uninstallerIcon, pkg.build.win.icon);
+  const exe = fs.readFileSync(path.join(unpacked, pkg.build.win.executableName + '.exe'));
+  const sizes = [];
+  for (let i = 0; i < ico.readUInt16LE(4); i++) {
+    const pos = 6 + i * 16;
+    const start = ico.readUInt32LE(pos + 12), length = ico.readUInt32LE(pos + 8);
+    const encoded = ico.subarray(start, start + length);
+    const png = require('pngjs').PNG.sync.read(encoded);
+    assert.ok(png.alpha && png.width === png.height && png.width === (ico[pos] || 256));
+    assert.equal(png.data[3], 0, '图标角落需要透明');
+    assert.ok(exe.includes(encoded), '主程序缺少图标尺寸 ' + png.width);
+    if (png.width === 256) assert.ok(get('src/ui/icon.png').equals(encoded));
+    sizes.push(png.width);
+  }
+  assert.deepEqual(sizes, [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]);
   for (const name of fs.readdirSync(resources)) {
     assert.doesNotMatch(name, /^(?:samples?|examples?|animate)(?:\.|$)/i, '安装资源中仍有示例或旧模块 ' + name);
   }
@@ -101,13 +142,14 @@ function checkResources() {
     return sha;
   };
   const helper = compare('build/ClipboardBridge.exe', 'ClipboardBridge.exe');
+  const indexer = compare('build/LibraryIndex.exe', 'LibraryIndex.exe');
   const ffmpeg = compare('node_modules/ffmpeg-static/ffmpeg.exe', 'media/ffmpeg.exe');
   const expected = notices();
   assert.deepEqual(filesAt(path.join(resources, 'media')), ['ffmpeg.exe', ...Object.keys(expected)].sort(), '媒体资源清单不一致');
   for (const [name, bytes] of Object.entries(expected)) {
     assert.ok(fs.readFileSync(path.join(resources, 'media', name)).equals(bytes), 'FFmpeg 许可或来源说明不一致 ' + name);
   }
-  return { helper, ffmpeg };
+  return { helper, indexer, ffmpeg, iconSizes: sizes };
 }
 
 function checkUpdater() {
@@ -153,7 +195,7 @@ function verifyBlockmap(file) {
 
 function checkInstaller() {
   const name = pkg.build.nsis.artifactName.replace('$' + '{version}', pkg.version);
-  assert.equal(name, 'XianzunManager-Setup-' + pkg.version + '-x64.exe');
+  assert.equal(name, 'ZhijiManager-Setup-' + pkg.version + '-x64.exe');
   const file = path.join(release, name);
   windowsBinary(file, false);
   const latest = config(path.join(release, 'latest.yml'));

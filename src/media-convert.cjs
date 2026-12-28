@@ -66,7 +66,7 @@ function ffmpegArgs(file, kind, out) {
 function createConverter({ cacheDir, ffmpegPath }) {
   const queue = [], shared = new Map(), children = new Set(), failures = new Map();
   let running = 0, generation = 0, stopped = false, lastPrune = 0;
-  function run(args, timeout) {
+  function run(args, timeout, job) {
     return new Promise(resolve => {
       // Never inherit FFREPORT or any proxy/codec environment from a parent shell.
       const env = {};
@@ -77,11 +77,13 @@ function createConverter({ cacheDir, ffmpegPath }) {
         windowsHide: true, shell: false, stdio: 'ignore', cwd: cacheDir, env,
       });
       children.add(child);
+      if (job) job.child = child;
       const timer = setTimeout(() => child.kill(), timeout);
       timer.unref();
       const finish = ok => {
         clearTimeout(timer);
         children.delete(child);
+        if (job) job.child = null;
         resolve(ok);
       };
       child.once('error', () => finish(false));
@@ -147,7 +149,7 @@ function createConverter({ cacheDir, ffmpegPath }) {
     }
     return removed;
   }
-  async function work(file, kind, target, info, epoch, active) {
+  async function work(file, kind, target, info, epoch, active, job) {
     if (generation !== epoch || !active()) return null;
     const opts = options[kind];
     const cached = await fs.lstat(target).catch(() => null);
@@ -157,8 +159,8 @@ function createConverter({ cacheDir, ffmpegPath }) {
     const temp = target + '.' + randomUUID() + '.part';
     try {
       if (generation !== epoch || !active()) return null;
-      const success = await run(ffmpegArgs(file, kind, temp), opts.timeout);
-      if (!success || generation !== epoch || stopped) return null;
+      const success = await run(ffmpegArgs(file, kind, temp), opts.timeout, job);
+      if (!success || generation !== epoch || stopped || job.cancelled) return null;
       const result = await fs.lstat(temp);
       if (!result.isFile() || !result.size || result.size >= opts.limit) return null;
       const current = await fs.lstat(file);
@@ -195,11 +197,11 @@ function createConverter({ cacheDir, ffmpegPath }) {
     const epoch = generation;
     const target = path.join(cacheDir, 'rm-preview-v2-' + key + '.' + options[kind].ext);
     const signals = new Set([signal]);
-    const active = () => [...signals].some(s => !s?.aborted);
+    const active = () => !job.cancelled && [...signals].some(s => !s?.aborted);
     let finish;
     const promise = new Promise(resolve => { finish = resolve; });
     const job = {
-      signals, promise, work: () => work(file, kind, target, stat, epoch, active),
+      file, signals, promise, work: () => work(file, kind, target, stat, epoch, active, job),
       finish: result => {
         shared.delete(key);
         if (!result && epoch === generation && active()) {
@@ -214,6 +216,16 @@ function createConverter({ cacheDir, ffmpegPath }) {
     drain();
     return promise;
   }
+  async function cancelFile(file) {
+    const matches = [...shared.values()].filter(job => job.file === file);
+    for (const job of matches) {
+      job.cancelled = true;
+      const i = queue.indexOf(job);
+      if (i >= 0) { queue.splice(i, 1); job.finish(null); }
+      else job.child?.kill();
+    }
+    await Promise.all(matches.map(job => job.promise));
+  }
   function cancelAll() {
     generation++;
     for (const job of queue.splice(0)) job.finish(null);
@@ -226,7 +238,7 @@ function createConverter({ cacheDir, ffmpegPath }) {
     return prune(true);
   }
   function dispose() { stopped = true; cancelAll(); }
-  return { convert, clear, dispose, clipboardPng };
+  return { convert, clear, dispose, clipboardPng, cancelFile };
 }
 
 module.exports = { createConverter, ffmpegArgs };

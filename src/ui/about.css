@@ -1,0 +1,77 @@
+/* Keep both the donor instructions and the complete code in the smallest window. */
+.prefPanel[data-panel=about]{padding:0}
+.supportPanel{
+ --code:clamp(182px,calc(86vh - 284px),242px);
+ --wechat:#097e4b;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:20px;padding:clamp(14px,3vh,32px) 24px clamp(8px,2vh,18px) 8px;
+}
+.dark .supportPanel{--wechat:#5edda2}
+.supportIntro{text-align:center;min-width:0}
+.supportIntro .portrait{
+ position:relative;display:block;margin:0 auto 10px;padding:0;
+ width:clamp(66px,10.5vh,92px);height:auto;aspect-ratio:1;cursor:zoom-in;
+ border:none;border-radius:50%;box-shadow:0 0 0 3px var(--panel),0 0 0 4px var(--line),var(--shadow);
+}
+.portrait img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.portrait span{
+ position:absolute;display:grid;place-items:center;right:0;bottom:0;width:25px;height:25px;
+ border:2px solid var(--panel);border-radius:50%;color:var(--active);background:var(--selected);
+}
+.portrait span svg.lucide{width:13px;height:13px}
+#developerName{line-height:1.5;font-size:18px}
+.supportIntro .contact{
+ position:relative;max-width:100%;height:30px;margin-top:2px;border:none;
+ background:none;color:var(--active);box-shadow:none;
+}
+#developerContact{overflow:hidden;text-overflow:ellipsis}
+.contact svg.lucide{width:14px;height:14px}
+.copyResult:not(:empty){
+ position:absolute;top:100%;left:50%;transform:translateX(-50%);line-height:20px;
+ font-size:12px;padding:0 8px;border-radius:5px;color:var(--panel);background:var(--text);
+}
+.supportText{max-width:260px;margin:18px auto 0;padding-top:17px;border-top:1px solid var(--line)}
+.supportText strong{font-size:15px;font-weight:600}
+.supportText p{font-size:13px;line-height:1.65;margin-top:6px;color:var(--muted)}
+.supportCodes{width:calc(var(--code) + 22px)}
+.supportCodes .supportCode{
+ display:block;width:100%;height:auto;padding:10px 10px 0;cursor:zoom-in;overflow:hidden;
+ background:color-mix(in srgb,var(--wechat) 5%,var(--panel));border-radius:16px;
+ border-color:color-mix(in srgb,var(--wechat) 20%,var(--panel));box-shadow:var(--shadow);
+}
+.supportCodes .supportCode:is(:hover,:focus-visible){
+ border-color:var(--wechat);background:color-mix(in srgb,var(--wechat) 10%,var(--panel));
+}
+.codeFrame{display:block;padding:10px;background:#fff;border-radius:9px}
+.codeFrame img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+.codeCaption{height:38px;display:flex;align-items:center;gap:5px;padding:0 4px}
+.codeCaption b{color:var(--wechat);font-weight:600}
+.codeCaption span{margin-left:auto;color:var(--muted);font-size:12px}
+.codeCaption svg.lucide{width:14px;height:14px;color:var(--muted)}
+#supportUnavailable{
+ padding:24px 12px;text-align:center;background:var(--bg);border-radius:12px;
+ color:var(--muted);line-height:1.7;
+}
+#supportZoom,#portraitZoom{max-height:94vh;overflow:hidden;text-align:center}
+#supportZoom::backdrop,#portraitZoom::backdrop{background:#101a297a;backdrop-filter:blur(6px)}
+#supportZoom form{padding:18px 20px 16px}
+#supportZoom .icon,#portraitZoom .icon{position:absolute;top:13px;right:13px}
+#codeTitle{font-size:17px}
+#codeHint{font-size:13px;color:var(--muted)}
+#supportZoom .largeCode{
+ display:block;cursor:zoom-out;background:#fff;border:none;height:auto;padding:16px;
+ margin:14px auto;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px var(--line);
+}
+#supportZoom .largeCode:active{filter:none}
+.largeCode img{display:block;width:min(464px,72vw,calc(94vh - 146px));aspect-ratio:1;object-fit:contain}
+#portraitZoom{border:none;background:var(--bg)}
+#portraitZoom img{display:block;width:min(720px,90vw);height:auto;max-height:90vh;object-fit:contain}
+#portraitZoom .icon{background:#0b1121aa;color:white;border-radius:50%}
+#portraitZoom .icon:hover{background:#0b1121e6}
+@media(max-height:650px){
+ .supportPanel{padding:13px 24px 6px 8px}
+ .supportText{margin-top:12px;padding-top:12px}
+ .supportText p{margin-top:3px}
+ .supportIntro .portrait{margin-bottom:6px}
+ .codeCaption{height:32px}
+}

@@ -129,16 +129,19 @@ internal static class ClipboardBridge {
             }
         } catch { return null; } // The original file is always the primary payload.
     }
-    static bool Publish(string file,ImagePayload image) {
-        if(!File.Exists(file)) throw new IOException("missing");
+    static bool Publish(string[] paths,ImagePayload image) {
+        foreach(string file in paths) {
+            if(!File.Exists(file) || (File.GetAttributes(file) & FileAttributes.ReparsePoint)!=0)
+                throw new IOException("missing");
+        }
         uint effect=RegisterClipboardFormatW("Preferred DropEffect");
         if(effect==0)throw new IOException("register");
-        IntPtr window=CreateWindowExW(0,"STATIC","Xianzun photo clipboard",0,0,0,0,0,MessageWindow,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
+        IntPtr window=CreateWindowExW(0,"STATIC","Zhiji photo clipboard",0,0,0,0,0,MessageWindow,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
         if(window==IntPtr.Zero)throw new IOException("window");
         IntPtr files=IntPtr.Zero,copy=IntPtr.Zero;
         try {
             // Allocate both essential payloads before replacing clipboard contents.
-            files=Allocate(DropFiles(new string[]{file}));
+            files=Allocate(DropFiles(paths));
             copy=Allocate(BitConverter.GetBytes((uint)1));
             Open(window);
             try{
@@ -154,6 +157,28 @@ internal static class ClipboardBridge {
             if(files!=IntPtr.Zero)GlobalFree(files);
             if(copy!=IntPtr.Zero)GlobalFree(copy);
             DestroyWindow(window);
+        }
+    }
+    static string[] ReadBatch() {
+        using(var input=Console.OpenStandardInput())
+        using(var bytes=new MemoryStream()) {
+            var chunk=new byte[16384];
+            int n;
+            while ((n=input.Read(chunk,0,chunk.Length))>0) {
+                if(bytes.Length+n>8000000) throw new IOException("many");
+                bytes.Write(chunk,0,n);
+            }
+            string text=new UTF8Encoding(false,true).GetString(bytes.ToArray());
+            if(text.Length>2000000) throw new IOException("many");
+            string[] paths=text.Split('\0');
+            if(paths.Length>4096) throw new IOException("many");
+            var unique=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string p in paths) {
+                if(String.IsNullOrEmpty(p) || p.Length>32767 || !Path.IsPathRooted(p) ||
+                   !unique.Add(p) || !String.Equals(Path.GetFullPath(p),p,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("missing");
+            }
+            return paths;
         }
     }
     static string[] ReadFiles() {
@@ -193,11 +218,17 @@ internal static class ClipboardBridge {
     public static int Main(string[] args) {
         try {
             if(args.Length==1 && args[0]=="--fixture"){Fixture();return 0;}
+            if(args.Length==1 && args[0]=="--fixture-batch"){
+                Write(Convert.ToBase64String(DropFiles(ReadBatch())));return 0;
+            }
+            if(args.Length==1 && args[0]=="copy-many"){
+                Publish(ReadBatch(),null);Write("files");return 0;
+            }
             if(args.Length==1 && args[0]=="read"){Write(String.Join("\0",ReadFiles()));return 0;}
             if(args.Length==3 && args[0]=="copy" && (args[2]=="none"||args[2]=="auto"||args[2]=="png")) {
                 string file=Path.GetFullPath(args[1]);
                 if(!File.Exists(file))throw new IOException("missing");
-                Write(Publish(file,GetImage(file,args[2]))?"image":"file");
+                Write(Publish(new string[]{file},GetImage(file,args[2]))?"image":"file");
                 return 0;
             }
             return 2;

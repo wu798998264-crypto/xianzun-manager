@@ -1,8 +1,8 @@
 {
   "name": "xianzun-manager",
-  "version": "1.1.0",
+  "version": "1.4.5",
   "private": true,
-  "description": "仙尊管理器 · AI 视频素材库",
+  "description": "至极管理器 · AI 视频素材库",
   "author": "wu798998264-crypto",
   "main": "src/main.cjs",
   "scripts": {
@@ -11,10 +11,18 @@
     "dist": "electron-builder --win nsis --x64 --publish never",
     "pack": "electron-builder --win --dir --x64 --publish never",
     "prepare": "node tools/prepare.cjs",
+    "logo": "node tools/prepare.cjs --export-logo",
     "build:helper": "node tools/build-clipboard.cjs",
-    "predist": "npm run build:helper && node tools/media-notices.cjs",
-    "prepack": "npm run build:helper && node tools/media-notices.cjs",
-    "prestart": "npm run build:helper"
+    "predist": "npm run prepare && npm run build:helper && node tools/media-notices.cjs",
+    "prepack": "npm run prepare && npm run build:helper && node tools/media-notices.cjs",
+    "prestart": "npm run build:helper",
+    "test:ui": "node tools/preview.cjs",
+    "test:electron": "electron tools/electron-smoke.cjs",
+    "test:quick": "node tools/quick-smoke.cjs",
+    "test:library": "electron tools/library-smoke.cjs",
+    "audit:dist": "node tools/audit.cjs",
+    "dist:mac": "node tools/mac/build.cjs",
+    "test:mac": "electron tools/mac/smoke.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
@@ -28,7 +36,7 @@
   },
   "build": {
     "appId": "com.wu798998264.xianzunmanager",
-    "productName": "仙尊管理器",
+    "productName": "至极管理器",
     "asar": true,
     "files": [
       "src/**/*",
@@ -42,16 +50,41 @@
       "target": [
         "nsis"
       ],
-      "executableName": "XianzunManager",
-      "signAndEditExecutable": true
+      "executableName": "ZhichuangManager",
+      "signAndEditExecutable": true,
+      "extraResources": [
+        {
+          "from": "build/ClipboardBridge.exe",
+          "to": "ClipboardBridge.exe"
+        },
+        {
+          "from": "build/LibraryIndex.exe",
+          "to": "LibraryIndex.exe"
+        },
+        {
+          "from": "node_modules/ffmpeg-static/ffmpeg.exe",
+          "to": "media/ffmpeg.exe"
+        },
+        {
+          "from": "build/media-notices",
+          "to": "media",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "artifactName": "XianzunManager-Setup-${version}-x64.exe",
-      "deleteAppDataOnUninstall": false
+      "shortcutName": "至极管理器",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "ZhijiManager-Setup-${version}-x64.exe",
+      "deleteAppDataOnUninstall": false,
+      "guid": "3ca1d2d0-bfe5-55b3-aae7-7325bc42fa30"
     },
     "publish": [
       {
@@ -63,20 +96,19 @@
     ],
     "extraResources": [
       {
-        "from": "build/ClipboardBridge.exe",
-        "to": "ClipboardBridge.exe"
-      },
-      {
-        "from": "node_modules/ffmpeg-static/ffmpeg.exe",
-        "to": "media/ffmpeg.exe"
-      },
-      {
-        "from": "build/media-notices",
-        "to": "media",
-        "filter": [
-          "**/*"
-        ]
+        "from": "licenses/third-party-MIT.txt",
+        "to": "THIRD-PARTY-MIT.txt"
       }
-    ]
-  }
+    ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "target": [
+        "dir"
+      ],
+      "hardenedRuntime": false
+    }
+  },
+  "repository": "https://github.com/wu798998264-crypto/xianzun-manager.git"
 }

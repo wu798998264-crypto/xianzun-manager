@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' asset: data: blob:; media-src asset: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
-<title>仙尊管理器</title><link href="style.css" rel="stylesheet"></head><body>
+<title>至极管理器</title><link href="style.css" rel="stylesheet"><link href="audio-skins.css" rel="stylesheet"><link href="about.css" rel="stylesheet"></head><body>
 <header id="titlebar">
-<div class="brand"><img src="icon.png" alt="">仙尊管理器</div>
+<div class="brand"><img src="icon.png" alt="" draggable="false">至极管理器</div>
 <div class="headTools">
 <button class="icon" data-op="back" title="返回"><i data-lucide="chevron-left"></i></button><button class="icon" data-op="forward" title="前进"><i data-lucide="chevron-right"></i></button>
 <div class="find"><i data-lucide="search"></i><input id="query" type="search" placeholder="搜索素材" aria-label="搜索素材"><select id="scope" title="选择搜索范围"><option value="all">搜全局</option><option value="here">搜当前</option></select></div>
@@ -13,22 +13,85 @@
 <button class="icon" data-op="settings" title="偏好设置"><i data-lucide="settings-2"></i></button>
 </div></header>
 <div id="workspace">
-<aside id="side"><div class="sideTop"><button class="primary" data-op="add"><i data-lucide="folder-plus"></i>添加素材库</button><button class="icon" data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i></button></div>
-<nav id="quick"></nav><div class="topActions"><button class="icon" data-op="fold-top" id="foldTop" title="展开或收起下级目录"><i data-lucide="chevrons-up"></i></button></div><div class="sideCap"><span>素材库</span><button data-op="fold" class="icon" id="fold" title="展开或收起所有目录"><i data-lucide="chevrons-up-down"></i></button></div>
-<div class="folderSearch"><i data-lucide="search"></i><input placeholder="搜索文件夹" id="folderQuery" type="search" aria-label="搜索文件夹"></div>
-<div id="folders"></div><div class="footTools"><button data-op="keys"><i data-lucide="keyboard"></i>快捷键</button><button data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i>管理</button></div><div id="grip"></div></aside>
+<aside id="side"><div class="sideTop"><button class="primary" data-op="add"><i data-lucide="folder-plus"></i>新建素材库</button><button class="icon" data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i></button></div>
+<nav id="quick" aria-label="快捷入口"></nav><div class="topActions"><button class="icon" data-op="fold-top" id="foldTop" title="展开或收起子库栏" aria-controls="folders"><i data-lucide="chevrons-up"></i></button></div><div class="sideCap"><span>素材库</span><button data-op="fold" class="icon" id="fold" title="展开或收起所有目录" aria-controls="folders"><i data-lucide="chevrons-up-down"></i></button></div>
+<div class="folderSearch"><i data-lucide="search"></i><input placeholder="搜索库与子库" id="folderQuery" type="search" aria-label="搜索库与子库"></div>
+<nav id="folders" aria-label="素材库与子库"></nav>
+<button id="updateQuick" data-op="updates" hidden><i data-lucide="circle-arrow-down"></i><span id="quickUpdateText">发现新版本</span><small id="quickUpdateVersion"></small></button>
+<div class="footTools"><button data-op="keys"><i data-lucide="keyboard"></i>快捷键</button><button data-op="manage" title="管理素材库"><i data-lucide="sliders-horizontal"></i>管理</button></div><div id="grip"></div></aside>
 <main>
 <div id="heading"><div class="heading-name"><div class="page-title"><h1 id="name">全部素材</h1><span id="total"></span></div><div id="crumb"></div></div>
-<div class="ops"><button data-op="refresh" class="icon" title="刷新 · F5，强制刷新 · Ctrl + F5"><i data-lucide="refresh-cw"></i></button><button data-op="paste" title="粘贴剪贴板中的文件或图片"><i data-lucide="clipboard"></i>粘贴</button><button data-op="import" class="primary"><i data-lucide="import"></i>素材导入</button></div></div>
-<div class="tools"><div id="types"></div><span class="space"></span>
-<button class="icon" id="layoutSwitch" data-op="layout" title="切换目录位置"><i data-lucide="panel-top"></i></button><label class="sort"><i data-lucide="arrow-down-wide-narrow"></i><select id="sort" aria-label="素材排序"></select></label><div class="rule"></div>
+<div class="ops" id="normalOps">
+  <button data-op="refresh" class="icon" title="刷新 · F5，强制刷新 · Ctrl + F5"><i data-lucide="refresh-cw"></i></button>
+  <button data-op="batch" id="startBatch" title="勾选多项后一起拖出或复制"><i data-lucide="list-checks"></i>批量选择</button>
+  <button data-op="paste" title="粘贴剪贴板中的文件或图片"><i data-lucide="clipboard"></i>粘贴</button>
+  <button data-op="import" class="primary"><i data-lucide="import"></i>素材导入</button>
+</div>
+<div class="ops" id="batchBar" hidden role="group" aria-label="批量选择">
+  <span id="batchHandle" draggable="false" title="拖动这里可一次拖出全部已选文件"><i data-lucide="grip-vertical"></i><b id="batchCount" aria-live="polite">已选 0 项</b></span>
+  <button data-op="select-visible" id="selectVisible" title="只改变当前筛选结果的勾选状态">全选当前</button>
+  <button data-op="clear-selection" id="clearSelection" title="清除所有勾选，保留素材文件">清空</button>
+  <button data-op="copy-selection" id="copySelection" class="primary" title="复制全部所选文件 · Ctrl + C"><i data-lucide="copy"></i>复制所选</button>
+  <button data-op="end-batch" title="取消勾选并退出批量选择 · Esc">完成</button>
+</div></div>
+<div class="tools"><div id="types"></div>
+<div id="speedGroup">
+  <button type="button" id="speedToggle" aria-expanded="false" aria-controls="speedStrip" title="全局倍速播放 · 仅音频和视频"><i data-lucide="gauge"></i><span id="speedLabel">倍速播放</span></button>
+  <div id="speedStrip" role="group" aria-label="全局播放倍速" hidden>
+    <button type="button" data-speed="1" aria-pressed="true">1 倍</button>
+    <button type="button" data-speed="1.25" aria-pressed="false">1.25 倍</button>
+    <button type="button" data-speed="1.5" aria-pressed="false">1.5 倍</button>
+    <button type="button" data-speed="2" aria-pressed="false">2 倍</button>
+  </div>
+</div><span class="space"></span>
+<button class="icon" id="layoutSwitch" data-op="layout" title="切换目录位置"><i data-lucide="panel-left"></i></button><label class="sort"><i data-lucide="arrow-down-wide-narrow"></i><select id="sort" aria-label="素材排序"></select></label><div class="rule"></div>
 <i data-lucide="grid-2x2"></i><input type="range" min="1" max="9" step="1" id="size" aria-label="卡片大小" title="卡片大小 · Ctrl + 滚轮"><button class="icon" data-op="settings" title="布局和显示设置"><i data-lucide="columns-3"></i></button>
 </div>
 <div id="scroller" tabindex="-1"><div id="grid"></div><div id="empty" hidden></div></div>
-<div class="statusbar"><span id="status"></span><button id="errorInfo" hidden data-op="errors">查看扫描提示</button><span class="space"></span><span id="statusTip">单击复制　·　拖出文件　·　空格预览　·　D 收藏</span><button data-op="clear" hidden id="clearRecords">清空记录</button></div>
+<div class="statusbar"><span id="status"></span><button id="errorInfo" hidden data-op="errors">查看扫描提示</button><span class="space"></span><span id="importStatus" hidden><i data-lucide="loader-circle"></i><span id="importLabel" role="status"></span><button data-op="cancel-import">停止导入</button></span><span id="scanStatus" hidden><span id="scanLabel" role="status"></span><button data-op="stop-scan">停止扫描</button></span><span id="statusTip">单击复制　·　拖出文件　·　空格预览　·　D 收藏</span><button data-op="clear" hidden id="clearRecords">清空记录</button></div>
 </main></div>
 <dialog id="dialog"></dialog><dialog id="viewer"><div id="viewerHead"></div><div id="stage"></div><div id="viewerFoot"></div></dialog>
+<template id="aboutTemplate">
+  <section class="supportPanel" aria-labelledby="developerName">
+    <div class="supportIntro">
+      <button type="button" class="portrait" data-op="zoom-portrait" aria-label="查看头像大图" title="查看头像大图" aria-haspopup="dialog">
+        <img src="developer/avatar.jpg" alt="开发者头像" draggable="false">
+        <span><i data-lucide="zoom-in"></i></span>
+      </button>
+      <h2 id="developerName"></h2>
+      <button type="button" class="contact" data-op="copy-wechat" title="复制微信号">
+        <span id="developerContact"></span><i data-lucide="copy"></i>
+        <span class="copyResult" role="status"></span>
+      </button>
+      <div class="supportText">
+        <strong>感谢你支持至极管理器</strong>
+        <p>赞助完全自愿，所有功能均可免费使用。</p>
+      </div>
+    </div>
+    <div class="supportCodes">
+      <button type="button" class="supportCode wechat" data-op="zoom-code" aria-label="放大微信支付收款码" aria-haspopup="dialog" title="点击放大微信支付收款码" hidden>
+        <span class="codeFrame"><img src="developer/wechat.png" draggable="false" alt="微信支付收款码"></span>
+        <span class="codeCaption"><b>微信支付</b><span>点击放大</span><i data-lucide="expand"></i></span>
+      </button>
+      <p id="supportUnavailable" role="status">正在加载微信收款码…</p>
+    </div>
+  </section>
+</template>
+<dialog id="portraitZoom" aria-label="开发者头像大图">
+  <form method="dialog">
+    <img alt="开发者头像" draggable="false">
+    <button class="icon" aria-label="关闭头像大图" title="关闭" autofocus><i data-lucide="x"></i></button>
+  </form>
+</dialog>
+<dialog id="supportZoom" aria-labelledby="codeTitle" aria-describedby="codeHint">
+  <form method="dialog">
+    <h2 id="codeTitle">微信支付</h2>
+    <button class="icon" aria-label="关闭大图" autofocus><i data-lucide="x"></i></button>
+    <button class="largeCode" aria-label="收起收款码"><img alt="微信支付收款码" draggable="false"></button>
+    <p id="codeHint">用微信扫一扫，核对收款人后再赞助。</p>
+  </form>
+</dialog>
 <div id="popover" hidden></div><div id="toast" role="status" hidden></div>
-<div id="dropTarget" hidden><i data-lucide="folder-input"></i><b>拖放文件夹以添加素材库</b><span>松开文件可将副本导入选定目录</span></div>
-<script src="icons.js"></script><script src="app.js"></script>
+<div id="dropTarget" hidden><i data-lucide="folder-input"></i><b>松开即可导入素材</b><span id="dropHint">支持聊天图片、文件和整个文件夹</span></div>
+<script src="icons.js"></script><script src="playback.js"></script><script src="app.js"></script>
 </body></html>

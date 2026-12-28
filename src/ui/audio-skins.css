@@ -1,0 +1,102 @@
+/* The samples and player cards share exactly the same gradients. Only the
+   audio cover changes. Native controls, drag handles and grid sizing stay put. */
+[data-audio-skin="original"] {
+  --skin-bg:linear-gradient(135deg,#e4f3ff,#eae7fd 58%,#e8e5fa);
+  --skin-ink:#6579ce; --skin-bar:#f1f3f4; --skin-controls:#16171a;
+}
+[data-audio-skin="mint"] {
+  --skin-bg:radial-gradient(ellipse 96% 107% at 7% 2%,#f0fde4,transparent 77%),
+    linear-gradient(126deg,#ceeedc,#c7f0e9 53%,#cee8fa);
+  --skin-ink:#347b77; --skin-bar:#f9fffea8; --skin-tag:#29665f;
+  --skin-accent:#129987; --skin-live:#057669;
+}
+[data-audio-skin="peach"] {
+  --skin-bg:radial-gradient(ellipse 100% 118% at 3% 2%,#fff1d9,transparent 80%),
+    linear-gradient(124deg,#ffdcd4,#f7d7e2 57%,#e9dcfa);
+  --skin-ink:#a14f73; --skin-bar:#fff9fbb8; --skin-tag:#8c4164;
+  --skin-accent:#cc6288; --skin-live:#a33265;
+}
+[data-audio-skin="butter"] {
+  --skin-bg:radial-gradient(ellipse 94% 118% at 8% 0%,#fff9df,transparent 80%),
+    linear-gradient(124deg,#f7edc3,#ffebbe 57%,#ffdcc8);
+  --skin-ink:#93652f; --skin-bar:#fffdf5c2; --skin-tag:#775027;
+  --skin-accent:#cd862f; --skin-live:#96500c;
+}
+[data-audio-skin="sky"] {
+  --skin-bg:radial-gradient(ellipse 92% 98% at 0% 0%,#94c6f184,transparent 83%),
+    radial-gradient(ellipse 86% 105% at 110% 18%,#c4b9fb70,transparent 85%),
+    linear-gradient(126deg,#547caa 0%,#6e80b0 54%,#786d9d 100%);
+  --skin-active:linear-gradient(125deg,#75abd9,#8697de 60%,#a58ad4);
+  --skin-ink:#f2f6ff; --skin-tag-bg:#1827476b; --skin-tag:#f5f8ff;
+  --skin-bar:#17233fc2; --skin-scheme:dark; --skin-controls:white;
+  --skin-accent:#b8d9ff; --skin-live:#fff;
+}
+[data-audio-skin="ice"] {
+  --skin-bg:radial-gradient(ellipse 94% 116% at 8% -9%,#d1e5fa 0%,#c5dbf700 82%),
+    radial-gradient(ellipse 90% 103% at 103% 20%,#d8cafa 0%,#d3baff00 84%),
+    linear-gradient(130deg,#94b6e2 1%,#b5beee 58%,#b39fd8 100%);
+  --skin-active:linear-gradient(120deg,#d9f0ff,#c9cdff 61%,#e6cfff);
+  --skin-ink:#48568e; --skin-tag-bg:#f8fbff80; --skin-tag:#34436c;
+  --skin-bar:#f7faff9c; --skin-scheme:light; --skin-controls:#16171a;
+  --skin-accent:#aaa7ff; --skin-live:#4440a8;
+}
+[data-audio-skin="sunset"] {
+  --skin-bg:radial-gradient(ellipse 96% 97% at 3% -6%,#c5d7ff 0%,transparent 81%),
+    radial-gradient(ellipse 86% 111% at 99% 4%,#f2d0be 0%,transparent 83%),
+    linear-gradient(122deg,#999fd1,#c1aed5 57%,#c8a2ad 100%);
+  --skin-active:linear-gradient(125deg,#d1d9ff,#ebc9e2 55%,#ffe0bb);
+  --skin-ink:#5e4c72; --skin-tag-bg:#fff6f58c; --skin-tag:#503a60;
+  --skin-bar:#302b45cd; --skin-scheme:dark; --skin-controls:white;
+  --skin-accent:#f6d6e9; --skin-live:#803e72;
+}
+[data-audio-skin="twilight"] {
+  --skin-bg:radial-gradient(ellipse 82% 105% at 7% -8%,#8aa5ff4f,transparent 83%),
+    radial-gradient(ellipse 72% 105% at 99% 7%,#c893f33b,transparent 89%),
+    radial-gradient(ellipse 53% 76% at 51% 48%,#a48bff27,transparent 98%),
+    linear-gradient(131deg,#34395e 2%,#403d67 53%,#393354 100%);
+  --skin-ink:#dfdcff; --skin-tag-bg:#211f394a; --skin-tag:#f1f0ff;
+  --skin-bar:#211f39a6; --skin-scheme:dark; --skin-controls:white;
+  --skin-accent:var(--primary); --skin-live:white;
+}
+.audioCover { background:var(--skin-bg); }
+.audioCover .soundIcon .lucide { color:var(--skin-ink); }
+:root:not([data-audio-skin="original"]) .audioCover {
+  box-shadow:inset 0 1px 0 #ffffff3d;
+}
+:root:not([data-audio-skin="original"]) .audioCover :is(.pill,.bytes) {
+  background:var(--skin-tag-bg,#ffffff9c); color:var(--skin-tag);
+  box-shadow:inset 0 0 0 1px #ffffff17;
+}
+:root:not([data-audio-skin="original"]) .audioCover audio {
+  opacity:1; color-scheme:var(--skin-scheme,light); box-shadow:inset 0 0 0 1px #ffffff36;
+}
+:root:not([data-audio-skin="original"]) .audioCover audio::-webkit-media-controls-enclosure { background-color:var(--skin-bar); }
+:root:not([data-audio-skin="original"]) .audioCover audio::-webkit-media-controls-panel { background-color:transparent; }
+:root[data-audio-skin="twilight"] .audioCover .soundIcon .lucide { filter:drop-shadow(0 1px 6px #c0aeff59); }
+.tile.playing .audioCover { background:var(--skin-active,var(--skin-bg)); }
+.tile.playing .audioCover .soundIcon .lucide { color:var(--skin-live,var(--primary)); }
+#grid:not(.batching) .tile.playing:not(.picked) { box-shadow:0 0 0 2px var(--skin-accent,var(--primary)); }
+
+/* Real radio inputs keep arrow-key navigation and visible keyboard focus. */
+.dBody .prefLine.skinLine { padding:13px 0 10px; }
+#skinOptions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; width:min(70%,420px); margin-right:3px; }
+.skinOption { position:relative; display:grid; gap:6px; text-align:center; min-width:0; }
+.skinOption input[type="radio"] { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; z-index:1; cursor:pointer; }
+.skinPreview {
+  display:grid; grid-template-rows:1fr 10px; position:relative; justify-items:center; align-items:center;
+  aspect-ratio:1.74; padding:3px 7px 5px; width:100%; border-radius:8px; color:var(--skin-ink);
+  background:var(--skin-bg); box-shadow:inset 0 0 0 1px var(--line);
+}
+.skinPreview>.lucide { width:23px; height:23px; stroke-width:1.5; }
+.skinBar { width:100%; height:10px; border-radius:6px; background:var(--skin-bar); display:flex; align-items:center; gap:5px; padding:0 8px; color:var(--skin-controls,#262632); }
+.skinBar::before { content:""; border:3px solid transparent; border-right:0; border-left:4px solid currentColor; }
+.skinBar::after { content:""; flex:1; height:2px; border-radius:2px; background:currentColor; opacity:.32; }
+.skinName { font-size:12px; color:var(--muted); }
+.skinCheck { position:absolute; right:4px; top:4px; display:none; place-items:center; width:15px; height:15px; border-radius:50%; background:var(--primary); color:white; }
+.skinCheck .lucide { width:11px; height:11px; stroke-width:3; }
+.skinOption input:checked + .skinPreview { outline:2px solid var(--primary); outline-offset:1px; }
+.skinOption input:checked + .skinPreview .skinCheck { display:grid; }
+.skinOption input:checked ~ .skinName { color:var(--active); font-weight:600; }
+.skinOption input:focus-visible ~ .skinName { text-decoration:underline; text-underline-offset:3px; }
+.skinOption:hover input:not(:checked) + .skinPreview,
+.skinOption input:focus-visible:not(:checked) + .skinPreview { outline:1px solid var(--active); outline-offset:1px; }

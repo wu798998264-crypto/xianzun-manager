@@ -11,11 +11,11 @@ const errors = {
   busy: '剪贴板正在被其他应用占用，请稍后再试',
   missing: '源文件已移动或删除，请刷新素材库',
   many: '剪贴板中的文件太多，请分批导入',
-  failed: 'Windows 剪贴板操作失败，请重试',
+  failed: '系统剪贴板操作失败，请重试',
 };
 
 function runBridge(exe, args, input) {
-  if (typeof exe !== 'string' || !path.isAbsolute(exe)) throw Error('未找到 Windows 剪贴板组件');
+  if (typeof exe !== 'string' || !path.isAbsolute(exe)) throw Error('未找到系统剪贴板组件');
   return new Promise((resolve, reject) => {
     const child = spawn(exe, args, { shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     const parts = [];
@@ -28,7 +28,7 @@ function runBridge(exe, args, input) {
     }
     child.once('error', () => {
       clearTimeout(timer);
-      reject(Error('无法启动 Windows 剪贴板组件，请检查安装文件'));
+      reject(Error('无法启动系统剪贴板组件，请检查安装文件'));
     });
     child.stdout.on('data', chunk => {
       size += chunk.length;
@@ -58,7 +58,7 @@ function asPng(data) {
   if (w > 0 && h > 0 && w * h <= maxPixels) return buffer;
 }
 
-function createClipboard({ helperPath, imageProvider, run = (args, bytes) => runBridge(helperPath, args, bytes) }) {
+function createClipboard({ helperPath, imageProvider, allowFile = () => false, run = (args, bytes) => runBridge(helperPath, args, bytes) }) {
   // Serialize through the entire decoding and publishing step. A previous,
   // slower image copy must never overwrite a more recent click on a video.
   let tail = Promise.resolve();
@@ -69,7 +69,7 @@ function createClipboard({ helperPath, imageProvider, run = (args, bytes) => run
   }
   function copy(file, png) {
     return enqueue(async () => {
-      if (typeof file !== 'string' || file.includes('\0') || !path.isAbsolute(file) || !classify(file)) {
+      if (typeof file !== 'string' || file.includes('\0') || !path.isAbsolute(file) || (!classify(file) && !allowFile(file))) {
         throw Error('请选择素材库中的图片、音频或视频');
       }
       const stat = await fs.lstat(file).catch(() => null);
@@ -88,16 +88,40 @@ function createClipboard({ helperPath, imageProvider, run = (args, bytes) => run
       return { path: file, image: result === 'image', format: result === 'image' ? 'files+png+dib' : 'files' };
     });
   }
+  function copyMany(files) {
+    if (!Array.isArray(files) || !files.length) return Promise.reject(Error('请先选择素材'));
+    if (files.length === 1) return copy(files[0]);
+    const list = files.slice();
+    return enqueue(async () => {
+      if (list.length > 4096) throw Error('一次最多复制 4096 个文件，请分批复制');
+      if (list.some(p => typeof p !== 'string' || p.includes('\0') || !path.isAbsolute(p) ||
+          p.length > 32767 || (!classify(p) && !allowFile(p))) || new Set(list).size !== list.length) {
+        throw Error('请选择不同的图片、音频或视频文件');
+      }
+      const text = list.join('\0');
+      if (text.length > 2000000) throw Error('文件路径总长度过大，请分批复制');
+      // Keep file checks bounded, and send names on stdin to avoid the Windows
+      // process command line limit. Only the helper publishes to the clipboard.
+      for (let i = 0; i < list.length; i += 16) {
+        const stats = await Promise.all(list.slice(i, i + 16).map(p => fs.lstat(p).catch(() => null)));
+        if (stats.some(s => !s?.isFile() || s.isSymbolicLink())) throw Error(errors.missing);
+      }
+      const result = await run(['copy-many'], Buffer.from(text, 'utf8'));
+      if (result !== 'files') throw Error(errors.failed);
+      return { count: list.length, image: false, format: 'files' };
+    });
+  }
   function readFiles() {
     return enqueue(async () => {
       const text = await run(['read']);
       if (!text) return [];
       const files = text.split('\0');
       if (files.length > 4096) throw Error(errors.many);
-      return files.filter(file => file.length <= 32767 && /^(?:[a-z]:[\\/]|\\\\(?![?.]\\)[^\\]+\\[^\\]+)/i.test(file));
+      return files.filter(file => file.length <= 32767 && (process.platform === 'darwin' ?
+        file.startsWith('/') && !file.startsWith('//') : /^(?:[a-z]:[\\/]|\\\\(?![?.]\\)[^\\]+\\[^\\]+)/i.test(file)));
     });
   }
-  return { copy, readFiles };
+  return { copy, copyMany, readFiles };
 }
 
 module.exports = { createClipboard };

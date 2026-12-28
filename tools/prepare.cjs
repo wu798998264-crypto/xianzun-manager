@@ -1,30 +1,87 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),{PNG}=require('pngjs');
-const root=path.resolve(__dirname,'..'), build=path.join(root,'build'),ui=path.join(root,'src','ui');
-fs.mkdirSync(build,{recursive:true});fs.mkdirSync(ui,{recursive:true});
-for(const [src,dest] of [['dist/umd/lucide.min.js','icons.js'],['LICENSE','icons.LICENSE']])fs.copyFileSync(path.join(root,'node_modules','lucide',src),path.join(ui,dest));
-function icon(n){
- const w=new PNG({width:n,height:n}); const inside=(x,y,a,b,l,h,r)=>Math.hypot(Math.max(0,Math.abs(x-a-l/2)-(l/2-r)),Math.max(0,Math.abs(y-b-h/2)-(h/2-r)))<=r;
- for(let i=0;i<n*n;i++){
- let sums=[0,0,0,0];for(let k=0;k<16;k++){
- let x=((i%n)+(k%4+.5)/4)*256/n,y=(Math.floor(i/n)+(Math.floor(k/4)+.5)/4)*256/n;
- if(!inside(x,y,6,6,244,244,54))continue;
- let t=y/256,u=x/256, col=[46-39*t+25*u,181-105*t+7*u,254-10*t];
- if(inside(x,y,48,56,147,124,19))col=[141,217,255];
- if(inside(x,y,57,66,147,124,19))col=[190,235,255];
- if(inside(x,y,66,76,147,124,19))col=[250,253,255];
- if(inside(x,y,77,87,125,102,11)){
- col=[96-44*t,186-74*t,253];
- if(Math.hypot(x-166,y-113)<12)col=[255,238,179];
- if(y>132+Math.abs(x-115)*.88)col=[170,232,242];
- if(y>139+Math.abs(x-163)*.80)col=[14,101,209];
- if(y>169+Math.sin(x/27)*9)col=[25,76,173];
- }sums[3]++;col.forEach((v,j)=>sums[j]+=v);
- }
- for(let j=0;j<3;j++)w.data[i*4+j]=Math.round(sums[j]/(sums[3]||1));w.data[i*4+3]=Math.round(255*sums[3]/16)
- }return PNG.sync.write(w)
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { PNG } = require('pngjs');
+const root = path.resolve(__dirname, '..');
+const build = path.join(root, 'build');
+const ui = path.join(root, 'src', 'ui');
+
+fs.mkdirSync(build, { recursive: true });
+for (const [source, file] of [['dist/umd/lucide.min.js', 'icons.js'], ['LICENSE', 'icons.LICENSE']]) {
+  fs.copyFileSync(path.join(root, 'node_modules', 'lucide', source), path.join(ui, file));
 }
-const sizes=[16,24,32,48,64,128,256],images=sizes.map(icon),hdr=Buffer.alloc(6+16*sizes.length);
-hdr.writeUInt16LE(1,2);hdr.writeUInt16LE(sizes.length,4);let off=hdr.length;
-images.forEach((im,i)=>{let o=6+i*16;hdr[o]=hdr[o+1]=sizes[i]&255;hdr.writeUInt16LE(1,o+4);hdr.writeUInt16LE(32,o+6);hdr.writeUInt32LE(im.length,o+8);hdr.writeUInt32LE(off,o+12);off+=im.length});
-fs.writeFileSync(path.join(build,'icon.ico'),Buffer.concat([hdr,...images]));fs.writeFileSync(path.join(ui,'icon.png'),images.at(-1));
+
+// Keep the original framing and alpha on all Windows scales. Average coverage
+// in premultiplied RGBA so pixels outside the artwork cannot tint the edges.
+const master = PNG.sync.read(fs.readFileSync(path.join(root, 'artwork', 'icon-master.png')));
+if (!master.alpha || master.width !== master.height || master.width < 1024) {
+  throw new Error('请使用带透明通道、边长至少 1024 像素的正方形 Logo 母版。');
+}
+function icon(size) {
+  const {width, height, data} = master;
+  const side = Math.max(width, height);
+  const scale = side / size;
+  const out = new PNG({width: size, height: size});
+  for (let y = 0; y < size; y++) {
+    const y0 = y * scale - (side - height) / 2;
+    for (let x = 0; x < size; x++) {
+      const x0 = x * scale - (side - width) / 2;
+      const channels = [0, 0, 0];
+      let alpha = 0;
+      for (let j = Math.max(0, Math.floor(y0)); j < Math.min(height, y0 + scale); j++) {
+        const dy = Math.min(j + 1, y0 + scale) - Math.max(j, y0);
+        for (let i = Math.max(0, Math.floor(x0)); i < Math.min(width, x0 + scale); i++) {
+          const offset = (j * width + i) * 4;
+          const weight = dy * (Math.min(i + 1, x0 + scale) - Math.max(i, x0)) * data[offset + 3];
+          alpha += weight;
+          for (let c = 0; c < 3; c++) channels[c] += data[offset + c] * weight;
+        }
+      }
+      const dst = 4 * (y * size + x);
+      for (let c = 0; c < 3; c++) out.data[dst + c] = Math.round(channels[c] / (alpha || 1));
+      const opacity = Math.round(alpha / scale / scale);
+      // Keep the transparent surround clean in native icon caches.
+      if (opacity <= 3) out.data.fill(0, dst, dst + 4);
+      else out.data[dst + 3] = opacity;
+    }
+  }
+  return PNG.sync.write(out);
+}
+
+const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+const images = sizes.map(icon);
+const header = Buffer.alloc(6 + 16 * sizes.length);
+header.writeUInt16LE(1, 2);
+header.writeUInt16LE(sizes.length, 4);
+let offset = header.length;
+images.forEach((image, i) => {
+  const entry = 6 + i * 16;
+  header[entry] = header[entry + 1] = sizes[i] & 255;
+  header.writeUInt16LE(1, entry + 4);
+  header.writeUInt16LE(32, entry + 6);
+  header.writeUInt32LE(image.length, entry + 8);
+  header.writeUInt32LE(offset, entry + 12);
+  offset += image.length;
+});
+fs.writeFileSync(path.join(build, 'icon.ico'), Buffer.concat([header, ...images]));
+fs.writeFileSync(path.join(ui, 'icon.png'), images.at(-1));
+if (process.argv.includes('--export-logo')) {
+  const folder = path.join(build, 'logo');
+  fs.mkdirSync(folder, { recursive:true });
+  for (const size of [...sizes, 512, 1024]) {
+    const image = sizes.includes(size) ? images[sizes.indexOf(size)] : icon(size);
+    fs.writeFileSync(path.join(folder,'Zhiji-'+size+'.png'), image);
+  }
+}
+if (process.platform === 'darwin') {
+  const iconset = path.join(build, 'icon.iconset');
+  fs.mkdirSync(iconset, { recursive: true });
+  for (const n of [16, 32, 128, 256, 512]) {
+    for (const scale of [1,2]) {
+      const name = 'icon_' + n + 'x' + n + (scale === 2 ? '@2x' : '') + '.png';
+      fs.writeFileSync(path.join(iconset,name),icon(n*scale));
+    }
+  }
+  require('node:child_process').execFileSync('/usr/bin/iconutil', ['--convert','icns',iconset,'-o',path.join(build,'icon.icns')]);
+}

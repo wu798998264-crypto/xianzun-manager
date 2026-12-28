@@ -92,6 +92,39 @@ test('clipboard operations queue in click order and recover after a failed copy'
 });
 
 const exe = path.join(__dirname, '..', 'build', 'ClipboardBridge.exe');
+test('图片、音频、视频整组复制只发布一次，单张保留位图，失效路径不会部分成功',async t=>{
+  const make=setup(t);
+  const paths=[make('雪 岭.png'),make('甲 & 乙.wav'),make('开场 (2).mp4')],calls=[];
+  const api=createClipboard({run:async(args,input)=>{
+    calls.push([args,input]);
+    return args[0]==='copy-many'?'files':'image';
+  }});
+  assert.deepEqual(await api.copyMany(paths),{count:3,image:false,format:'files'});
+  assert.deepEqual(calls[0][0],['copy-many']);
+  assert.deepEqual(calls[0][1].toString('utf8').split('\0'),paths);
+  assert.ok((await api.copyMany([paths[0]])).image);
+  assert.equal(calls[1][0][0],'copy');
+  fs.unlinkSync(paths[2]);
+  for(const bad of [paths,[],[paths[0],paths[0]],[paths[0],'x.wav'],[paths[0],paths[1]+'\0foo.mp4'],Array(4097).fill(paths[0])])
+    await assert.rejects(api.copyMany(bad));
+  assert.equal(calls.length,2);
+});
+
+test('Windows 批量文件列表超过命令行长度时仍原样保留中文路径和顺序',{
+  skip:process.platform!=='win32'||!fs.existsSync(exe)
+},()=>{
+  const names=Array.from({length:1200},(_,i)=>'D:\\音乐资料\\雪山与远景 参考段落 2026\\第 '+i+' 组 & 片头.'+['png','wav','mp4'][i%3]);
+  const input=Buffer.from(names.join('\0'),'utf8');
+  assert.ok(input.length>32767);
+  const raw=execFileSync(exe,['--fixture-batch'],{input,windowsHide:true,timeout:10000,encoding:'utf8'});
+  const block=Buffer.from(raw,'base64');
+  assert.equal(block.readUInt32LE(0),20);
+  assert.equal(block.readUInt32LE(16),1);
+  assert.equal(block.toString('utf16le',20),names.join('\0')+'\0\0');
+  for(const bad of ['relative.png','D:\\1.wav\0D:\\1.wav','D:\\a\\..\\1.wav']){
+    assert.throws(()=>execFileSync(exe,['--fixture-batch'],{input:bad,windowsHide:true,timeout:5000}));
+  }
+});
 test('offline Windows fixture emits Unicode DROPFILES, PNG and compatible bitmap variants', {
   skip: process.platform !== 'win32' || !fs.existsSync(exe) ? 'build ClipboardBridge.exe on Windows to validate its fixture' : false,
 }, () => {

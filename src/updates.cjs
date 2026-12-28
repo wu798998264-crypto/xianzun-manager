@@ -2,7 +2,29 @@
 
 const manifest = require('../package.json');
 const feed = [manifest.build?.publish].flat().find(p => p?.provider === 'github');
-const DEFAULT_REPO = feed ? feed.owner + '/' + feed.repo : 'wu798998264-crypto/xianzun-manager';
+const DEFAULT_REPO = feed ? feed.owner + '/' + feed.repo : require('./release.json').repo;
+
+// GitHub's Atom feed can contain HTML. Send only bounded plain text to the UI.
+function releaseDetails(info, version) {
+  const notes = Array.isArray(info.releaseNotes)
+    ? info.releaseNotes.find(n => n?.version === version)?.note : info.releaseNotes;
+  const clean = line => line.replace(/<[^>]{0,2000}>/g,' ')
+    .replace(/\[([^\]]{1,300})\]\([^)]+\)/g,'$1')
+    .replace(/&(?:amp|lt|gt|quot|apos|nbsp|#39);/g,x=>({
+      '&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'",'&nbsp;':' ',
+    })[x]).replace(/[*\x60]/g,'').replace(/^\s*(?:[-+•]|\d+[.)])\s*/,'')
+    .replace(/\s+/g,' ').trim().slice(0,260);
+  const raw = typeof notes === 'string' ? notes.slice(0,24000) : '';
+  const plain = raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'')
+    .replace(/<(?:br\s*\/?|\/(?:li|p|h[1-6]|div))>/gi,'\n').replace(/<li(?:\s[^>]*)?>/gi,'\n- ');
+  const lines = plain.split(/\r?\n/);
+  const bullets = lines.filter(s => /^\s*(?:[-+*•]|\d+[.)])\s+/.test(s));
+  const changes = [...new Set((bullets.length ? bullets : lines).map(clean)
+    .filter(s => s && !/^(?:#|本次更新$|更新内容$|下载安装包|下载 Windows|安装包 SHA|https?:\/\/|No content\.)/i.test(s)))].slice(0,8);
+  const bytes = info.files?.[0]?.size;
+  return { changes, size:Number.isSafeInteger(bytes) && bytes>0 ? bytes : 0,
+    date:Number.isFinite(Date.parse(info.releaseDate)) ? new Date(info.releaseDate).toISOString().slice(0,10) : '' };
+}
 
 function failure(error, phase) {
   const text = [error?.statusCode, error?.status, error?.code, error?.message ?? error].join(' ');
@@ -18,7 +40,7 @@ function failure(error, phase) {
   if (/ENOSPC|not enough space/i.test(text)) return ['error', '磁盘空间不足，请清理空间后重新下载。'];
   if (/EACCES|EPERM|access denied/i.test(text)) return ['error', '无法写入更新文件。请检查文件权限或关闭占用文件的程序。'];
   if (/\b(?:403|429)\b|rate limit/i.test(text)) return ['error', 'GitHub 暂时限制访问，请稍后重试或检查仓库访问权限。'];
-  if (/ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|net::ERR_|network error|timed out/i.test(text)) {
+  if (/ENOTFOUND|EAI_AGAIN|ECONN|ENET|EHOST|ETIMEDOUT|UND_ERR_|terminated|fetch failed|net::ERR_|network error|timed out/i.test(text)) {
     return ['error', '无法连接 GitHub，请检查网络后重试。'];
   }
   if (/\b404\b|ERR_UPDATER_NO_PUBLISHED_VERSIONS|No published versions|ERR_UPDATER_LATEST_VERSION_NOT_FOUND/i.test(text)) {
@@ -36,19 +58,22 @@ function failure(error, phase) {
 
 // The electron-builder generated resources/app-update.yml owns the feed URL.
 // The repo field is for display only. Nothing is fetched by this constructor.
-function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REPO }) {
+function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REPO, silent = () => false }) {
   const installed = String(app.getVersion());
   let state = { status: 'idle', message: '当前版本 ' + installed, version: installed, percent: 0, repo };
   let checking = null;
   let downloading = null;
   let installing = false;
+  let details = null;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.allowDowngrade = false;
   autoUpdater.disableWebInstaller = true;
 
-  function getState() { return { ...state }; }
+  function getState() {
+    return details ? { ...state, changes:details.changes.slice(), size:details.size, date:details.date } : { ...state };
+  }
   function publish(status, message, version = state.version, percent = 0) {
     if (state.status !== status || state.message !== message || state.version !== version || state.percent !== percent) {
       state = { status, message, version, percent, repo };
@@ -66,7 +91,8 @@ function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REP
     if (state.status !== 'checking') return;
     const version = String(info?.version || '');
     if (!version) return publish('error', '更新清单缺少版本号，请等待发布者修复。', installed);
-    publish('available', '发现新版本 ' + version + '，确认后开始下载。', version);
+    details = releaseDetails(info, version);
+    publish('available', '发现新版本 ' + version + '。', version);
   }
   function current() {
     if (state.status === 'checking') publish('current', '已是最新版本 ' + installed, installed);
@@ -76,7 +102,7 @@ function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REP
     if (info?.version && String(info.version) !== state.version) {
       return publish('error', '下载的版本与发布信息不符，请重新检查更新。');
     }
-    return publish('ready', '新版本已下载，保存工作后可重启安装。', state.version, 100);
+    return publish('ready', autoUpdater.openDiskImage ? '安装包已下载并校验，请打开后拖入「应用程序」。' : '新版本已下载，保存工作后可重启安装。', state.version, 100);
   }
 
   autoUpdater.on('update-available', available);
@@ -109,6 +135,7 @@ function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REP
       return getState();
     }).catch(error => state.status === 'checking' ? fail(error) : getState())
       .finally(() => { checking = null; });
+    details = null;
     publish('checking', '正在检查 GitHub 上的正式版本…', installed);
     return checking;
   }
@@ -130,17 +157,31 @@ function createUpdates({ app, autoUpdater, notify = () => {}, repo = DEFAULT_REP
 
   async function install() {
     if (state.status !== 'ready' || installing || !app.isPackaged) return getState();
+    if (autoUpdater.openDiskImage) {
+      installing = true;
+      try {
+        await autoUpdater.openDiskImage(state.version);
+        return publish('ready','请退出至极管理器，将新版本拖入「应用程序」并确认替换。',state.version,100);
+      } catch (e) {
+        return publish('error',/SHA256/.test(e.message)?'安装包校验失败，请重新下载。':'无法打开安装包，请在访达中查看或重新下载。');
+      } finally { installing = false; }
+    }
     installing = true;
     publish('ready', '正在启动安装程序…', state.version, 100);
     try {
-      const result = await autoUpdater.quitAndInstall(false, true);
+      const result = await autoUpdater.quitAndInstall(silent() === true, true);
       if (result === false && installing) return fail(new Error('Installer unavailable'));
     } catch (e) { if (installing) return fail(e); }
     return getState();
   }
 
-  return { getState, check, download, install };
+  function dismiss() {
+    if (installing || !['available','ready'].includes(state.status)) return getState();
+    details = null;
+    return publish('idle', '本次已跳过，下次启动时会重新检查。', installed);
+  }
+  return { getState, check, download, install, dismiss, isInstalling:() => installing };
 }
 
-module.exports = { createUpdates };
+module.exports = { createUpdates, releaseDetails };
 
